@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MARAUDER-AI // OFFLINE TERMINAL</title>
+  <style>
+    :root {
+      --bg-void: #050507;
+      --bg-panel: #0b0b0f;
+      --bg-msg-ai: #0e0e14;
+      --bg-msg-user: #1a070b;
+      --bg-code: #07080c;
+      --border-dim: #1d1d26;
+      --border-red: #e11d48;
+      --red-main: #ff1e42;
+      --red-glow: rgba(255, 30, 66, 0.34);
+      --neon-cyan: #00f0ff;
+      --neon-green: #10b981;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(255, 30, 66, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 100%, rgba(0, 240, 255, 0.07), transparent 42%),
+        var(--bg-void);
+      color: var(--text-main);
+      font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 1320px;
+      margin: 0 auto;
+      border-left: 1px solid var(--border-dim);
+      border-right: 1px solid var(--border-dim);
+      background: rgba(7, 7, 10, 0.95);
+      position: relative;
+    }
+
+    .app::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 2px,
+        rgba(255, 255, 255, 0.015) 3px,
+        rgba(255, 255, 255, 0.015) 4px
+      );
+      z-index: 50;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: linear-gradient(90deg, #140509 0%, #09090d 55%, #060b10 100%);
+      border-bottom: 1px solid var(--border-red);
+      box-shadow: 0 2px 22px var(--red-glow);
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .emblem-wrap {
+      width: 42px; height: 42px; display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 0 10px rgba(255, 30, 66, 0.7));
+    }
+    .emblem-svg { width: 42px; height: 42px; overflow: visible; }
+    .skull-eyes { animation: skullGlow 1.9s ease-in-out infinite; }
+    @keyframes skullGlow { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
+
+    .brand-stack { display: flex; flex-direction: column; gap: 2px; }
+    .brand-title {
+      font-size: 14.5px; font-weight: 800; letter-spacing: 2px; color: #fff;
+      text-shadow: 0 0 12px var(--red-glow); display: flex; align-items: center; gap: 8px;
+    }
+    .brand-title span { color: var(--red-main); }
+    .brand-sub {
+      font-size: 10px; letter-spacing: 1.5px; color: var(--neon-cyan);
+      text-transform: uppercase; display: flex; align-items: center; gap: 6px;
+    }
+    .pulse-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--neon-green); box-shadow: 0 0 8px var(--neon-green); display: inline-block;
+    }
+    .pulse-dot.offline { background: var(--red-main); box-shadow: 0 0 8px var(--red-main); }
+
+    .controls, .toolbar {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    }
+
+    select, button, input.mini-input {
+      font-family: inherit; font-size: 11.5px; border-radius: 3px; outline: none; transition: all 0.15s ease;
+    }
+
+    select {
+      background: var(--bg-panel); color: var(--neon-cyan); border: 1px solid #262936; padding: 6px 10px; cursor: pointer;
+    }
+
+    .btn-mini {
+      background: #0d1018; color: #e2e8f0; border: 1px solid #282d3d;
+      padding: 5px 9px; font-weight: 700; letter-spacing: 0.7px; cursor: pointer;
+    }
+    .btn-mini:hover { border-color: var(--neon-cyan); color: var(--neon-cyan); }
+    .btn-mini.active { background: rgba(0, 240, 255, 0.16); border-color: var(--neon-cyan); color: #fff; }
+
+    .btn-voice {
+      background: #07161a; color: var(--neon-cyan); border: 1px solid #164e63;
+      padding: 6px 11px; font-weight: 700; letter-spacing: 1px; cursor: pointer;
+    }
+    .btn-voice.active { background: rgba(0, 240, 255, 0.16); color: #fff; border-color: var(--neon-cyan); }
+    .btn-voice.speaking { background: rgba(16, 185, 129, 0.22); color: #ecfdf5; border-color: var(--neon-green); }
+
+    .btn-clear {
+      background: #17080c; color: #ff6b81; border: 1px solid #5c1624;
+      padding: 6px 12px; font-weight: 700; letter-spacing: 1px; cursor: pointer;
+    }
+    .btn-clear:hover { background: var(--red-main); color: #fff; border-color: var(--red-main); }
+
+    .node-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 16px; background: #08090d; border-bottom: 1px solid #191b24; font-size: 11.5px; flex-wrap: wrap;
+    }
+    .node-left { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: 1; }
+    .node-label { color: var(--text-muted); letter-spacing: 1px; }
+    .node-input {
+      min-width: 190px; max-width: 280px; background: var(--bg-panel); color: var(--neon-cyan);
+      border: 1px solid #262936; border-radius: 3px; padding: 5px 8px; font-family: inherit; font-size: 11.5px;
+    }
+    .node-state { font-size: 11px; color: var(--neon-green); }
+    .node-state.offline { color: #ff6b81; }
+
+    .drawer {
+      display: none; padding: 12px 16px; background: #090b10; border-bottom: 1px solid #232838;
+      max-height: 240px; overflow-y: auto; font-size: 12px;
+    }
+    .drawer.open { display: block; }
+    .drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+    .vault-item {
+      padding: 8px 10px; margin-bottom: 6px; border: 1px solid #1e2230; border-radius: 4px; background: #06070a;
+    }
+    .vault-meta { display: flex; justify-content: space-between; color: var(--neon-cyan); font-size: 11px; margin-bottom: 4px; }
+    .vault-pre { white-space: pre-wrap; color: #cbd5e1; font-size: 11.5px; max-height: 90px; overflow: hidden; }
+
+    .chat-stream {
+      flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .msg { max-width: 92%; padding: 11px 14px; border-radius: 5px; line-height: 1.55; font-size: 13px; word-break: break-word; }
+    .msg-system {
+      align-self: stretch; max-width: 100%; background: rgba(0, 240, 255, 0.04);
+      border: 1px solid rgba(0, 240, 255, 0.22); border-left: 3px solid var(--neon-cyan); color: #cbd5e1; font-size: 12px;
+    }
+    .msg-user {
+      align-self: flex-end; background: var(--bg-msg-user); border: 1px solid #5a1524;
+      border-right: 3px solid var(--red-main); color: #ffe4e8; white-space: pre-wrap;
+    }
+    .msg-ai {
+      align-self: flex-start; background: var(--bg-msg-ai); border: 1px solid var(--border-dim); border-left: 3px solid #ef4444;
+    }
+    .msg-meta {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted);
+      margin-bottom: 5px; display: flex; justify-content: space-between; gap: 12px;
+    }
+    .msg-meta .model-tag { color: var(--neon-cyan); }
+    .msg-body p { margin-bottom: 7px; white-space: pre-wrap; }
+    .msg-body p:last-child { margin-bottom: 0; }
+    code.inline-code {
+      background: #141620; color: var(--neon-cyan); padding: 1px 5px; border-radius: 3px; border: 1px solid #232738;
+    }
+    .code-block { margin: 8px 0; border: 1px solid #262938; border-radius: 5px; background: var(--bg-code); overflow: hidden; }
+    .code-header {
+      display: flex; justify-content: space-between; align-items: center; padding: 5px 10px;
+      background: #11131b; border-bottom: 1px solid #222634; font-size: 11px; color: var(--text-muted); gap: 6px;
+    }
+    .code-actions { display: flex; gap: 6px; }
+    .btn-copy {
+      background: #181c28; color: #e5e7eb; border: 1px solid #30364a; padding: 2px 8px; font-size: 10.5px; cursor: pointer;
+    }
+    .btn-copy:hover { border-color: var(--neon-cyan); color: var(--neon-cyan); }
+    .code-block pre { padding: 11px; overflow-x: auto; font-size: 12px; line-height: 1.45; color: #e2e8f0; }
+
+    .composer {
+      display: flex; gap: 10px; padding: 11px 16px; background: #09090d; border-top: 1px solid #1f1f2b; align-items: flex-end;
+    }
+    textarea {
+      flex: 1; min-height: 42px; max-height: 150px; resize: none; background: var(--bg-panel); color: #fff;
+      border: 1px solid #262636; border-radius: 4px; padding: 10px 12px; font-family: inherit; font-size: 13px;
+    }
+    .btn-send {
+      height: 42px; padding: 0 20px; background: linear-gradient(135deg, #ff1e42, #9f1239); color: #fff;
+      border: 1px solid #fb7185; font-weight: 800; letter-spacing: 1.5px; cursor: pointer;
+    }
+    .btn-send:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="emblem-wrap" title="MARAUDER // SKULL CORE">
+          <svg class="emblem-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="24,2 42,10 46,28 34,45 14,45 2,28 6,10" fill="#120408" stroke="#ff1e42" stroke-width="2"/>
+            <line x1="10" y1="38" x2="38" y2="10" stroke="#00f0ff" stroke-width="1.1" stroke-opacity="0.45"/>
+            <line x1="10" y1="10" x2="38" y2="38" stroke="#ff1e42" stroke-width="1.1" stroke-opacity="0.45"/>
+            <path d="M14 21C14 14.5 18.5 10.5 24 10.5C29.5 10.5 34 14.5 34 21C34 25.2 31.6 28.2 29.2 29.8V36.5H18.8V29.8C16.4 28.2 14 25.2 14 21Z" fill="#090a0f" stroke="#f3f4f6" stroke-width="1.8" stroke-linejoin="round"/>
+            <g class="skull-eyes">
+              <polygon points="16.5,19.5 22,18.2 21,22.8 17,22.5" fill="#ff1e42"/>
+              <polygon points="31.5,19.5 26,18.2 27,22.8 31,22.5" fill="#ff1e42"/>
+            </g>
+            <polygon points="24,23.5 22.3,27 25.7,27" fill="#00f0ff"/>
+            <line x1="21.2" y1="32.5" x2="21.2" y2="36.5" stroke="#f3f4f6" stroke-width="1.5"/>
+            <line x1="24" y1="32.5" x2="24" y2="36.5" stroke="#f3f4f6" stroke-width="1.5"/>
+            <line x1="26.8" y1="32.5" x2="26.8" y2="36.5" stroke="#f3f4f6" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="brand-stack">
+          <div class="brand-title">MARAUDER-AI <span>//</span> OFFLINE</div>
+          <div class="brand-sub">
+            <span class="pulse-dot" id="statusDot"></span>
+            <span id="statusText">PROFILE: - // :7777</span>
+            <span id="srvBadge" style="color:#10b981;">[7777:OK]</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <select id="modelSelect" title="Активен профил/модел"></select>
+        <select id="voiceRateSelect" title="Скорост на гласа">
+          <option value="1.0">VOICE 1.0x</option>
+          <option value="1.15">VOICE 1.15x</option>
+          <option value="0.9">VOICE 0.9x</option>
+        </select>
+        <button class="btn-voice active" id="voiceBtn" type="button">VOICE: ON</button>
+        <button class="btn-clear" id="clearBtn" type="button">CLEAR</button>
+      </div>
+    </header>
+
+    <div class="node-bar">
+      <div class="node-left">
+        <span class="node-label">NODE:</span>
+        <input type="text" id="ollamaUrlInput" class="node-input" placeholder="http://127.0.0.1:11434" />
+        <button type="button" id="applyNodeBtn" class="btn-mini">CONNECT</button>
+        <button type="button" class="btn-mini preset-btn" data-url="http://127.0.0.1:11434">127.0.0.1</button>
+        <button type="button" class="btn-mini preset-btn" data-url="http://192.168.1.100:11434">LAN</button>
+        <span id="nodeStatus" class="node-state">CHECKING...</span>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="btn-mini" id="btnSysinfo">SYSINFO</button>
+        <button type="button" class="btn-mini" id="btnVault">VAULT</button>
+        <button type="button" class="btn-mini" id="btnHistory">HISTORY</button>
+        <button type="button" class="btn-mini" id="btnExport">EXPORT</button>
+      </div>
+    </div>
+
+    <div class="drawer" id="vaultDrawer">
+      <div class="drawer-head">
+        <strong style="color:var(--neon-cyan);">VAULT // ЗАПАЗЕНИ КОДОВЕ</strong>
+        <div style="display:flex;gap:6px;">
+          <select id="vaultLangFilter">
+            <option value="all">ALL LANGS</option>
+            <option value="js">JS</option>
+            <option value="py">PY</option>
+            <option value="sh">SH</option>
+          </select>
+          <button type="button" class="btn-mini" id="closeVaultBtn">CLOSE</button>
+        </div>
+      </div>
+      <div id="vaultList">Зареждане...</div>
+    </div>
+
+    <main class="chat-stream" id="chatStream">
+      <div class="msg msg-system">
+        [SYSTEM] Готов съм, admiralerror. Команди: <code>/clear</code>, <code>/sys</code>, <code>/vault</code>, <code>/node &lt;url&gt;</code>.
+      </div>
+    </main>
+
+    <form class="composer" id="chatForm">
+      <textarea id="promptInput" placeholder="Пиши команда, /sys, /vault или въпрос..." rows="1"></textarea>
+      <button class="btn-send" id="sendBtn" type="submit">SEND</button>
+    </form>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'marauder_ollama_url_v1';
+    const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434'; // Смени на външния URL за приятелите при нужда
+if (!localStorage.getItem('marauder_ollama_url_v1')) {
+  localStorage.setItem('marauder_ollama_url_v1', DEFAULT_OLLAMA_URL);
+}
+
+    const modelSelect = document.getElementById('modelSelect');
+    const voiceRateSelect = document.getElementById('voiceRateSelect');
+    const ollamaUrlInput = document.getElementById('ollamaUrlInput');
+    const applyNodeBtn = document.getElementById('applyNodeBtn');
+    const nodeStatus = document.getElementById('nodeStatus');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const srvBadge = document.getElementById('srvBadge');
+    const voiceBtn = document.getElementById('voiceBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const btnSysinfo = document.getElementById('btnSysinfo');
+    const btnVault = document.getElementById('btnVault');
+    const closeVaultBtn = document.getElementById('closeVaultBtn');
+    const vaultDrawer = document.getElementById('vaultDrawer');
+    const vaultList = document.getElementById('vaultList');
+    const vaultLangFilter = document.getElementById('vaultLangFilter');
+    const btnHistory = document.getElementById('btnHistory');
+    const btnExport = document.getElementById('btnExport');
+    const chatStream = document.getElementById('chatStream');
+    const chatForm = document.getElementById('chatForm');
+    const promptInput = document.getElementById('promptInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    let messages = [];
+    let isStreaming = false;
+    let voiceEnabled = true;
+    let vaultCache = [];
+
+    function getOllamaUrl() {
+      return (localStorage.getItem(STORAGE_KEY) || '').trim() || DEFAULT_OLLAMA_URL;
+    }
+    function setOllamaUrl(v) {
+      const clean = (v || '').trim() || DEFAULT_OLLAMA_URL;
+      localStorage.setItem(STORAGE_KEY, clean);
+      ollamaUrlInput.value = clean;
+      return clean;
+    }
+
+    function scrollToBottom() { chatStream.scrollTop = chatStream.scrollHeight; }
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function addSystemMsg(text) {
+      const el = document.createElement('div');
+      el.className = 'msg msg-system';
+      el.innerHTML = escapeHtml(text);
+      chatStream.appendChild(el);
+      scrollToBottom();
+    }
+
+    function syncProfileHeader() {
+      statusText.textContent = `PROFILE: ${modelSelect.value || 'NONE'} // ${getOllamaUrl()}`;
+    }
+
+    const hasSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+    function updateVoiceBtn(speaking = false) {
+      if (!hasSpeech) { voiceBtn.textContent = 'VOICE: N/A'; return; }
+      voiceBtn.classList.toggle('active', voiceEnabled && !speaking);
+      voiceBtn.classList.toggle('speaking', speaking);
+      voiceBtn.textContent = speaking ? 'SPEAKING (STOP)' : (voiceEnabled ? 'VOICE: ON' : 'VOICE: OFF');
+    }
+    function stopSpeaking() {
+      if (!hasSpeech) return;
+      try { window.speechSynthesis.cancel(); } catch {}
+      updateVoiceBtn(false);
+    }
+    function speakBulgarian(raw) {
+      if (!voiceEnabled || !hasSpeech || !raw) return;
+      const clean = raw.replace(/```[\s\S]*?```/g, ' Кодов блок. ').replace(/[*#_~`>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 1200);
+      if (!clean) return;
+      stopSpeaking();
+      const u = new SpeechSynthesisUtterance(clean);
+      const voices = window.speechSynthesis.getVoices() || [];
+      const bg = voices.find(v => (v.lang || '').toLowerCase().startsWith('bg'));
+      if (bg) { u.voice = bg; u.lang = bg.lang; } else { u.lang = 'bg-BG'; }
+      u.rate = parseFloat(voiceRateSelect.value || '1.0') || 1.0;
+      u.onstart = () => updateVoiceBtn(true);
+      u.onend = () => updateVoiceBtn(false);
+      u.onerror = () => updateVoiceBtn(false);
+      try { window.speechSynthesis.speak(u); } catch { updateVoiceBtn(false); }
+    }
+    voiceBtn.addEventListener('click', () => {
+      if (!hasSpeech) return;
+      if (window.speechSynthesis.speaking) { stopSpeaking(); return; }
+      voiceEnabled = !voiceEnabled;
+      if (!voiceEnabled) stopSpeaking();
+      updateVoiceBtn(false);
+    });
+
+    function renderFormatted(raw) {
+      const parts = raw.split(/(```[\s\S]*?```)/g);
+      return parts.map(part => {
+        if (part.startsWith('```') && part.endsWith('```')) {
+          const inner = part.slice(3, -3);
+          const nl = inner.indexOf('\n');
+          const lang = (nl > 0 ? inner.slice(0, nl).trim() : 'code') || 'code';
+          const code = nl > 0 ? inner.slice(nl + 1) : inner;
+          const id = 'code_' + Math.random().toString(36).slice(2, 9);
+          const showSyntax = ['js', 'javascript', 'py', 'python'].includes(lang.toLowerCase());
+          return `
+            <div class="code-block">
+              <div class="code-header">
+                <span>${escapeHtml(lang)}</span>
+                <div class="code-actions">
+                  ${showSyntax ? `<button type="button" class="btn-copy btn-check" data-target="${id}" data-lang="${escapeHtml(lang.toLowerCase())}">CHECK</button>` : ''}
+                  <button type="button" class="btn-copy" data-target="${id}">COPY</button>
+                </div>
+              </div>
+              <pre id="${id}">${escapeHtml(code)}</pre>
+            </div>
+          `;
+        }
+        return `<p>${escapeHtml(part).replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>')}</p>`;
+      }).join('');
+    }
+
+    function appendUserMessage(text) {
+      const el = document.createElement('div');
+      el.className = 'msg msg-user';
+      el.innerHTML = `<div class="msg-meta"><span>ADMIRALERROR</span><span>LOCAL</span></div>${escapeHtml(text)}`;
+      chatStream.appendChild(el);
+      scrollToBottom();
+    }
+
+    function createAiMessage(modelName) {
+      const el = document.createElement('div');
+      el.className = 'msg msg-ai';
+      el.innerHTML = `<div class="msg-meta"><span>AI NODE</span><span class="model-tag">${escapeHtml(modelName)}</span></div><div class="msg-body">...</div>`;
+      chatStream.appendChild(el);
+      scrollToBottom();
+      return el.querySelector('.msg-body');
+    }
+
+    async function loadModels(customUrl) {
+      const targetUrl = setOllamaUrl(customUrl || getOllamaUrl());
+      nodeStatus.textContent = 'CONNECTING...';
+      try {
+        const res = await fetch(`/api/models?ollamaUrl=${encodeURIComponent(targetUrl)}`);
+        const data = await res.json();
+        const list = Array.isArray(data.models) && data.models.length ? data.models : ['marauder-llm:latest'];
+        const prev = modelSelect.value;
+        modelSelect.innerHTML = '';
+        list.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m; opt.textContent = m;
+          modelSelect.appendChild(opt);
+        });
+        modelSelect.value = (prev && list.includes(prev)) ? prev : list[0];
+        if (data.online) {
+          nodeStatus.textContent = `ONLINE (${list.length})`;
+          nodeStatus.classList.remove('offline');
+          statusDot.classList.remove('offline');
+        } else {
+          nodeStatus.textContent = 'OFFLINE / FALLBACK';
+          nodeStatus.classList.add('offline');
+          statusDot.classList.add('offline');
+        }
+        syncProfileHeader();
+      } catch {
+        nodeStatus.textContent = 'NODE ERROR';
+        nodeStatus.classList.add('offline');
+      }
+    }
+
+    modelSelect.addEventListener('change', syncProfileHeader);
+    applyNodeBtn.addEventListener('click', () => loadModels(ollamaUrlInput.value));
+    document.querySelectorAll('.preset-btn').forEach(b => {
+      b.addEventListener('click', () => loadModels(b.dataset.url));
+    });
+
+    clearBtn.addEventListener('click', () => {
+      if (isStreaming) return;
+      stopSpeaking();
+      messages = [];
+      chatStream.innerHTML = `<div class="msg msg-system">[SYSTEM] Паметта на чата е изчистена. Готов съм, admiralerror.</div>`;
+    });
+
+    btnSysinfo.addEventListener('click', async () => {
+      addSystemMsg('[TOOL] Изпълнявам SYSINFO...');
+      try {
+        const r = await fetch('/api/tool', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'sysinfo' })
+        });
+        const d = await r.json();
+        addSystemMsg(d.ok ? `[SYSINFO]\n${d.output}` : `[SYSINFO ERR] ${d.error}`);
+      } catch (e) {
+        addSystemMsg(`[SYSINFO ERR] ${e.message}`);
+      }
+    });
+
+    function renderVaultItems() {
+      const lang = vaultLangFilter.value;
+      const items = vaultCache.filter(it => lang === 'all' || (it.lang || '').toLowerCase().startsWith(lang));
+      if (!items.length) {
+        vaultList.innerHTML = '<div style="color:var(--text-muted);">Няма запазени кодове за този филтър.</div>';
+        return;
+      }
+      vaultList.innerHTML = items.map(it => `
+        <div class="vault-item">
+          <div class="vault-meta">
+            <span>[${escapeHtml(it.lang)}] ${escapeHtml(it.id)} (${escapeHtml(it.model)})</span>
+            <button type="button" class="btn-copy vault-copy-btn" data-code="${encodeURIComponent(it.code || '')}">COPY</button>
+          </div>
+          <div class="vault-pre">${escapeHtml(it.preview || it.code || '')}</div>
+        </div>
+      `).join('');
+    }
+
+    async function openVault() {
+      vaultDrawer.classList.add('open');
+      vaultList.innerHTML = 'Зареждане на трезора...';
+      try {
+        const r = await fetch('/api/vault');
+        const d = await r.json();
+        vaultCache = Array.isArray(d.items) ? d.items : [];
+        renderVaultItems();
+      } catch (e) {
+        vaultList.textContent = 'Грешка при зареждане: ' + e.message;
+      }
+    }
+
+    btnVault.addEventListener('click', openVault);
+    closeVaultBtn.addEventListener('click', () => vaultDrawer.classList.remove('open'));
+    vaultLangFilter.addEventListener('change', renderVaultItems);
+    vaultList.addEventListener('click', async (e) => {
+      const b = e.target.closest('.vault-copy-btn');
+      if (!b) return;
+      try {
+        await navigator.clipboard.writeText(decodeURIComponent(b.dataset.code || ''));
+        b.textContent = 'COPIED';
+        setTimeout(() => { b.textContent = 'COPY'; }, 1000);
+      } catch {}
+    });
+
+    btnHistory.addEventListener('click', async () => {
+      try {
+        const r = await fetch('/api/history');
+        const d = await r.json();
+        const list = Array.isArray(d.items) ? d.items.slice(-6) : [];
+        if (!list.length) { addSystemMsg('[HISTORY] Няма записани редове в history.jsonl.'); return; }
+        const txt = list.map(x => `[${x.role || '?'}] ${String(x.content || '').slice(0, 140)}`).join('\n');
+        addSystemMsg(`[HISTORY — последни ${list.length}]\n${txt}`);
+      } catch (e) {
+        addSystemMsg('[HISTORY ERR] ' + e.message);
+      }
+    });
+
+    btnExport.addEventListener('click', () => {
+      const md = messages.map(m => `### ${m.role.toUpperCase()}\n${m.content}`).join('\n\n');
+      const blob = new Blob([md || '# MARAUDER-AI CHAT'], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `marauder-chat-${Date.now()}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    chatStream.addEventListener('click', async (e) => {
+      const checkBtn = e.target.closest('.btn-check');
+      if (checkBtn) {
+        const pre = document.getElementById(checkBtn.dataset.target);
+        if (!pre) return;
+        const action = checkBtn.dataset.lang.startsWith('py') ? 'check_py' : 'check_js';
+        const r = await fetch('/api/tool', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, code: pre.textContent })
+        });
+        const d = await r.json();
+        addSystemMsg(d.ok ? `[SYNTAX OK] ${d.output}` : `[SYNTAX ERR] ${d.error}`);
+        return;
+      }
+      const copyBtn = e.target.closest('.btn-copy');
+      if (!copyBtn) return;
+      const pre = document.getElementById(copyBtn.dataset.target);
+      if (!pre) return;
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        const old = copyBtn.textContent;
+        copyBtn.textContent = 'COPIED';
+        setTimeout(() => { copyBtn.textContent = old; }, 1100);
+      } catch {}
+    });
+
+    promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        chatForm.requestSubmit();
+      }
+    });
+    promptInput.addEventListener('input', () => {
+      promptInput.style.height = 'auto';
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 150) + 'px';
+    });
+
+    chatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (isStreaming) return;
+      const text = promptInput.value.trim();
+      if (!text) return;
+
+      if (text === '/clear') { promptInput.value = ''; clearBtn.click(); return; }
+      if (text === '/sys') { promptInput.value = ''; btnSysinfo.click(); return; }
+      if (text === '/vault') { promptInput.value = ''; openVault(); return; }
+      if (text.startsWith('/node ')) {
+        const u = text.slice(6).trim();
+        promptInput.value = '';
+        if (u) loadModels(u);
+        return;
+      }
+
+      stopSpeaking();
+      isStreaming = true;
+      sendBtn.disabled = true;
+      promptInput.value = '';
+      promptInput.style.height = 'auto';
+
+      const selectedModel = modelSelect.value;
+      const ollamaUrl = getOllamaUrl();
+      messages.push({ role: 'user', content: text });
+      appendUserMessage(text);
+
+      const bodyEl = createAiMessage(selectedModel);
+      let fullReply = '';
+
+      try {
+        const res = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: selectedModel, ollamaUrl, messages })
+        });
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          fullReply += decoder.decode(value, { stream: true });
+          bodyEl.innerHTML = renderFormatted(fullReply);
+          scrollToBottom();
+        }
+        if (!fullReply.trim()) {
+          fullReply = '[EMPTY] Моделът върна празен отговор.';
+          bodyEl.innerHTML = renderFormatted(fullReply);
+        }
+        messages.push({ role: 'assistant', content: fullReply });
+        speakBulgarian(fullReply);
+      } catch (err) {
+        bodyEl.innerHTML = `<p>[ERROR] ${escapeHtml(err.message)}</p>`;
+      } finally {
+        isStreaming = false;
+        sendBtn.disabled = false;
+        promptInput.focus();
+      }
+    });
+
+    // Индикатор за :7777 и автоматичен retry
+    setInterval(async () => {
+      try {
+        const r = await fetch('/api/vault');
+        if (r.ok) {
+          srvBadge.textContent = '[7777:OK]';
+          srvBadge.style.color = '#10b981';
+        }
+      } catch {
+        srvBadge.textContent = '[7777:RETRY]';
+        srvBadge.style.color = '#ff6b81';
+        if (!isStreaming) loadModels(getOllamaUrl());
+      }
+    }, 7000);
+
+    ollamaUrlInput.value = getOllamaUrl();
+    updateVoiceBtn(false);
+    loadModels(getOllamaUrl());
+  </script>
+</body>
+</html>

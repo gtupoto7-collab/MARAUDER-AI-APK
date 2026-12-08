@@ -1,0 +1,9 @@
+{
+  "appId": "com.redsoftwareteam.marauderai",
+  "appName": "MARAUDER-AI",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

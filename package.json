@@ -1,0 +1,17 @@
+{
+  "name": "marauder-ai-capacitor",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MARAUDER-AI локален Android клиент с иконка черепче",
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/android": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
