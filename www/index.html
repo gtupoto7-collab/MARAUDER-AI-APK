@@ -438,9 +438,17 @@ if (!localStorage.getItem('marauder_ollama_url_v1')) {
       const targetUrl = setOllamaUrl(customUrl || getOllamaUrl());
       nodeStatus.textContent = 'CONNECTING...';
       try {
-        const res = await fetch(`/api/models?ollamaUrl=${encodeURIComponent(targetUrl)}`);
-        const data = await res.json();
-        const list = Array.isArray(data.models) && data.models.length ? data.models : ['marauder-llm:latest'];
+        let data;
+        try {
+          const res = await fetch(`/api/models?ollamaUrl=${encodeURIComponent(targetUrl)}`);
+          if (!res.ok) throw new Error('proxy_off');
+          data = await res.json();
+        } catch {
+          const directRes = await fetch(`${targetUrl}/api/tags`);
+          const directData = await directRes.json();
+          data = { online: true, models: (directData.models || []).map(m => m.name) };
+        }
+        const list = Array.isArray(data.models) && data.models.length ? data.models : ['marauder-llm:latest', 'marauder-coder:latest', 'code-forge:latest', 'aku-v4.2:latest', 'kraken-x9:latest', 'dark-mega:latest', 'btc-expert:latest'];
         const prev = modelSelect.value;
         modelSelect.innerHTML = '';
         list.forEach(m => {
