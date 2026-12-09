@@ -20,15 +20,29 @@ jobs:
 
       - name: Configure Android SDK
         run: |
-          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p android
+          echo "sdk.dir=$SDK_DIR" > android/local.properties
+          SDKMANAGER=$(find "$SDK_DIR" -name "sdkmanager" 2>/dev/null | head -n 1 || true)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses >/dev/null || true
+            "$SDKMANAGER" --sdk_root="$SDK_DIR" "platform-tools" "platforms;android-34" "build-tools;34.0.0" || true
+          fi
 
       - name: Build Debug APK
         run: |
+          if [ ! -d "android" ]; then
+            echo "ERROR: Missing android folder in repository root. Current files:"
+            ls -la
+            exit 1
+          fi
           cd android
           chmod +x gradlew 2>/dev/null || true
-          if [ -f "./gradlew" ]; then ./gradlew assembleDebug --no-daemon; else gradle assembleDebug --no-daemon; fi
+          if [ -f "./gradlew" ]; then
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
